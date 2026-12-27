@@ -13,7 +13,8 @@ Passwort vergessen: Es gibt keine Mail zum Zurücksetzen. Der Verwalter erstellt
 - **CSV-Datei** aus dem Online-Banking unter „Konto“ hochladen. Das geht sofort.
 - **Direkt von der Bank:** Unter „Konto“ stehen die Schritte. Nötig ist ein eigener Zugang bei Enable Banking,
   für Privatleute kostenlos. Dort als Redirect-URL eintragen: `https://luxart-jonas.github.io/mein-geld/`
-  Am Computer geht das leichter. Die Freigabe muss von Zeit zu Zeit erneuert werden.
+  Am Computer geht das leichter. Danach holt die App neue Umsätze beim Öffnen
+  von selbst. Die Freigabe läuft nach einigen Monaten ab, dann unter „Konto“ auf „Freigabe erneuern“ tippen.
 
 ## Wie die App lernt
 - Bekannte Händler schlägt sie selbst vor (REWE ist Lebensmittel, Netflix ist ein Abo).

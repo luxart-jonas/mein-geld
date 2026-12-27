@@ -1,5 +1,5 @@
 // Alle Anfragen der App. "user" ist hier schon geprüft; jede Abfrage ist auf ihn beschränkt.
-import { Bank, schluesselSpeichern, zugangLaden, zugangStatus } from "./bank.ts";
+import { abrufVormerken, Bank, schluesselSpeichern, zugangLaden, zugangStatus } from "./bank.ts";
 import { csvLesen } from "./csv.ts";
 import { type Daten, neuEinordnen, normal, regelmaessige, type Umsatz } from "./erkennung.ts";
 import { GRUPPEN, KATEGORIEN } from "./marken.ts";
@@ -247,6 +247,8 @@ export async function bearbeiten(req: Request, pfad: string, env: Umgebung): Pro
       return { ok: true };
     }
     case "POST bank/abrufen": {
+      const auto = (await daten()).auto === true;
+      if (!(await abrufVormerken(env.db, user, auto)) && auto) return { neu: 0, doppelt: 0 };
       const z = await zugangLaden(env.db, user, true), letzte = new Map<string, string>();
       for (const u of (await laden(env.db, user)).umsaetze) if (u.quelle === "bank" && !letzte.has(u.konto)) letzte.set(u.konto, u.datum);
       const buchungen = await new Bank(z, env.holen).abrufen(z, letzte); // außerhalb der Sperre, das kann dauern

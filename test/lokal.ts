@@ -16,6 +16,15 @@ for (let m = 13; m >= 0; m--) {
     for (let i = 0; i < k; i++) dazu(1 + zufall(27), -(von + zufall(von * 3)), n);
 }
 await a.laden(z);
+// Nachgestellte Bank: Freigabe mit http://localhost:8080/?code=c&state=<state aus der Datenbank, siehe /test-state>
+let lieferung = 0;
+const bank: any = async (url: string) => {
+  if (url.includes("/aspsps")) return Response.json({ aspsps: [{ name: "Testbank" }, { name: "Sparkasse Musterstadt" }] });
+  if (url.endsWith("/auth")) return Response.json({ url: "https://bank.invalid/" });
+  if (url.endsWith("/sessions")) return Response.json({ session_id: "s", accounts: [{ uid: "u", account_id: { iban: "DE001234" }, name: "Giro" }] });
+  const tag = heute.toISOString().slice(0, 10); lieferung++;
+  return Response.json({ transactions: Array.from({ length: lieferung }, (_, i) => ({ status: "BOOK", booking_date: tag, credit_debit_indicator: "DBIT", creditor: { name: "ALDI" }, transaction_amount: { amount: String(10 + i) } })) });
+};
 const token = { access_token: "t", refresh_token: "r", expires_in: 3600 };
 createServer(async (q, r) => {
   const u = new URL(q.url!, "http://localhost:8080"), teile: Buffer[] = [];
@@ -29,9 +38,11 @@ createServer(async (q, r) => {
     if (q.headers.authorization !== "Bearer t") return json({ fehler: "Bitte neu anmelden." }, 401);
     try {
       const req = new Request(u, { method: q.method, headers: { "content-type": q.headers["content-type"] || "" }, body: q.method === "POST" ? Buffer.concat(teile) : undefined });
-      return json(await bearbeiten(req, u.pathname.slice(8), { db: a.db, user: ANNA, redirect: "https://luxart-jonas.github.io/mein-geld/" }));
+      return json(await bearbeiten(req, u.pathname.slice(8), { db: a.db, user: ANNA, redirect: "https://luxart-jonas.github.io/mein-geld/", holen: bank }));
     } catch (e) { if (!(e instanceof Fehler)) console.error(e); return json({ fehler: (e as Error).message }, 400); }
   }
+  if (u.pathname === "/test-state") return json((await a.db.query("select anfrage->>'state' as s from mein_geld.bankzugang"))[0]);
+  if (u.pathname === "/test-alt") return json(await a.db.query("update mein_geld.bankzugang set sitzung = sitzung || jsonb_build_object('abruf', now() - interval '7 hours')"));
   const datei = u.pathname === "/" ? "/index.html" : u.pathname;
   if (datei === "/config.js") return r.writeHead(200, { "Content-Type": "text/javascript" }).end('window.MEIN_GELD = { server: "/server" };');
   try {

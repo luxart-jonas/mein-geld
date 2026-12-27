@@ -279,34 +279,40 @@ async function konto() {
     for (const [k, v] of Object.entries(mehr)) f.append(k, v);
     return f;
   };
+  const verbinden = async (bank) => {
+    const { link } = await api("bank/verbinden", { bank });
+    if (!/^https:\/\//.test(link)) throw new Error("Die Bank hat keine gültige Adresse geschickt.");
+    location.href = link; // danach schickt die Bank wieder hierher
+  };
   const bankliste = h("div");
-  const bankenLaden = tun(async () => {
-    const liste = await api("bank/banken");
+  const bankenLaden = async () => {
+    bankliste.replaceChildren(h("p.leise", {}, "Banken werden geladen …"));
+    let liste;
+    try { liste = await api("bank/banken"); } catch (e) { bankliste.replaceChildren(h("p.minus", {}, e.message), h("button", { onclick: bankenLaden }, "Noch einmal versuchen")); return; }
     const feld = h("input", { type: "text", placeholder: "Bank suchen", "aria-label": "Bank suchen", list: "banken" });
     feld.setAttribute("list", "banken");
     bankliste.replaceChildren(h("div.reihe", { style: "margin:12px 0" }, feld, h("datalist", { id: "banken" }, liste.map((n) => h("option", { value: n }))),
-      h("button.haupt", { onclick: tun(async () => {
-        const { link } = await api("bank/verbinden", { bank: feld.value });
-        if (!/^https:\/\//.test(link)) throw new Error("Die Bank hat keine gültige Adresse geschickt.");
-        location.href = link; // danach schickt die Bank wieder hierher
-      }, false) }, "Verbinden")));
-  }, false);
+      h("button.haupt", { onclick: tun(() => verbinden(feld.value), false) }, "Verbinden")));
+  };
 
   const gueltig = b.bank && b.tage > 0;
+  if (b.schluessel && !b.bank) bankenLaden();
+  pem.addEventListener("change", tun(async () => { await api("bank/schluessel", formular(pem)); return "Schlüssel gespeichert. Jetzt deine Bank auswählen."; }));
   return [
     kopf("Konto"),
     h("section.karte", {}, h("h2", {}, "Bank verbinden"),
-      b.bank ? h("p", {}, h("b", {}, b.bank), `: ${b.konten.join(", ")}. `, gueltig ? `Die Freigabe gilt noch ${b.tage} Tage.` : "Die Freigabe ist abgelaufen, bitte neu verbinden.")
+      b.bank ? h("p", {}, h("b", {}, b.bank), `: ${b.konten.join(", ")}. `, gueltig ? `Neue Umsätze kommen beim Öffnen der App von selbst. Die Freigabe gilt noch ${b.tage} Tage.` : "Die Freigabe ist abgelaufen, bitte neu verbinden.")
         : h("p", {}, "Die App holt deine Umsätze direkt von der Bank. Sie kann nur lesen und nichts überweisen."),
       !b.schluessel ? [h("p", {}, "Einmal einrichten (für Privatleute kostenlos):"),
-        h("ol.schritte", {}, h("li", {}, "Auf ", h("a", { href: "https://enablebanking.com/cp/applications", target: "_blank", rel: "noreferrer" }, "enablebanking.com"), " ein eigenes Konto anlegen."),
-          h("li", {}, "Unter „API applications“ eine Anwendung für „Production“ anlegen. Als Redirect-URL eintragen: ", h("code", {}, b.redirect)),
-          h("li", {}, "Dabei lädt der Browser eine Datei mit der Endung .pem herunter. Den Dateinamen nicht ändern und die Datei niemandem schicken. Am Computer geht dieser Teil leichter als am Handy."),
-          h("li", {}, "Bei der Anwendung über „Link accounts“ das eigene Bankkonto verknüpfen."),
-          h("li", {}, "Die .pem-Datei hier hinterlegen. Sie wird verschlüsselt gespeichert:")),
-        h("div.reihe", {}, pem, h("button.haupt", { onclick: tun(async () => { await api("bank/schluessel", formular(pem)); return "Schlüssel gespeichert. Jetzt die Bank auswählen."; }) }, "Schlüssel speichern"))]
-        : [h("div.reihe", {}, gueltig ? h("button.haupt", { onclick: tun(async () => `${(await api("bank/abrufen", {})).neu} neue Umsätze geladen`) }, "Umsätze abrufen") : null,
-            h("button", { onclick: bankenLaden }, b.bank ? "Neu verbinden" : "Bank auswählen")), bankliste]),
+        h("ol.schritte", {}, h("li", {}, "Am Computer bei ", h("a", { href: "https://enablebanking.com/cp/applications", target: "_blank", rel: "noreferrer" }, "enablebanking.com"), " mit deiner E-Mail anmelden."),
+          h("li", {}, "Eine Anwendung für „Production“ anlegen. Als Redirect-URL eintragen: ", h("code", {}, b.redirect), " ",
+            h("button.link", { onclick: tun(async () => { await navigator.clipboard.writeText(b.redirect); return "Adresse kopiert"; }, false) }, "Kopieren"),
+            h("br"), "Der Browser lädt dabei eine .pem-Datei herunter. Den Dateinamen nicht ändern und die Datei niemandem schicken."),
+          h("li", {}, "Bei der Anwendung „Activate by linking accounts“ wählen und dein Bankkonto verknüpfen."),
+          h("li", {}, "Die .pem-Datei hier auswählen. Sie wird verschlüsselt gespeichert: ", h("div.reihe", {}, pem))),
+        h("p.leise", {}, "Du hast dort schon eine Anwendung mit verknüpftem Konto? Dann nur die Redirect-URL ergänzen und die vorhandene .pem-Datei auswählen.")]
+        : [b.bank ? h("div.reihe", {}, gueltig ? h("button", { onclick: tun(async () => `${(await api("bank/abrufen", {})).neu} neue Umsätze geladen`) }, "Jetzt abrufen") : null,
+            h(gueltig ? "button" : "button.haupt", { onclick: tun(() => verbinden(b.bank), false) }, "Freigabe erneuern"), h("button.link", { onclick: bankenLaden }, "Andere Bank")) : null, bankliste]),
     h("section.karte", {}, h("h2", {}, "Oder CSV-Datei hochladen"),
       h("p", {}, "Im Online-Banking bei den Umsätzen „Export“ oder „CSV“ wählen und die Datei hier hochladen. Doppelte Buchungen erkennt die App."),
       h("div.reihe", {}, csv, name, h("button", { onclick: tun(async () => {
@@ -343,6 +349,21 @@ function kategorien() {
 
 // ---------------------------------------------------------------- Rahmen
 const seiten = { uebersicht, umsaetze, fragen, fix, konto };
+let holt = false;
+// Holt neue Umsätze im Hintergrund, sobald die App offen ist und der letzte Abruf eine Weile her ist
+async function selbstAbrufen() {
+  if (holt || !stand?.bank.faellig) return;
+  holt = true;
+  try {
+    const { neu } = await api("bank/abrufen", { auto: true });
+    if (neu) { melden(neu === 1 ? "1 neuer Umsatz geladen" : `${neu} neue Umsätze geladen`); if (!/^(INPUT|SELECT)$/.test(document.activeElement?.tagName)) await zeigen(true); }
+  } catch (e) { if (!(e instanceof Abgemeldet)) melden("Umsätze konnten nicht geladen werden: " + e.message); }
+  finally { holt = false; if (stand) stand.bank.faellig = false; }
+}
+document.addEventListener("visibilitychange", async () => {
+  if (document.hidden || !stand?.bank.bank) return;
+  try { stand.bank = (await api("stand")).bank; selbstAbrufen(); } catch { /* beim nächsten Öffnen */ }
+});
 let lauf = 0, rueckkehr = new URLSearchParams(location.search); // die Bank hängt code und state an die Adresse
 async function zeigen(bleiben) {
   const meiner = ++lauf, [name, rest] = location.hash.slice(1).split("?");
@@ -381,6 +402,7 @@ async function zeigen(bleiben) {
     return;
   } finally { if (meiner === lauf) document.body.classList.remove("laedt"); }
   tippWeg();
+  selbstAbrufen();
   $("#fragen-zahl").hidden = !stand.fragen;
   $("#fragen-zahl").textContent = stand.fragen;
   document.querySelectorAll("nav a").forEach((a) => a.hash === "#" + seite ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
