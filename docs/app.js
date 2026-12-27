@@ -90,7 +90,18 @@ function zeitWahl(alle) {
 const zeitName = () => zeit === "12m" ? "in den letzten 12 Monaten" : zeit.length === 4 ? "im Jahr " + zeit : "im " + monatLang(zeit);
 const kopf = (titel, ...rechts) => h("div.kopf", {}, h("h1", {}, titel), h("div.reihe", {}, rechts));
 
+// Umsätze werden nur auf Knopfdruck geholt, nie von selbst
+function aktualisieren() {
+  const b = stand.bank;
+  if (!b.bank) return null;
+  if (!b.tage) return h("p", {}, "Die Freigabe deiner Bank ist abgelaufen. ", h("a", { href: "#konto" }, "Erneuern"));
+  const holen = tun(async () => { const { neu } = await api("bank/abrufen", {}); return !neu ? "Keine neuen Umsätze" : neu === 1 ? "1 neuer Umsatz geladen" : `${neu} neue Umsätze geladen`; });
+  const wann = b.abruf && new Date(b.abruf).toLocaleString("de-DE", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
+  return h("div.reihe.aktualisieren", {}, h("button.haupt", { onclick: async (ev) => { const k = ev.currentTarget; k.textContent = "Wird aktualisiert …"; await holen(ev); k.textContent = "Konto aktualisieren"; } }, "Konto aktualisieren"),
+    h("span.leise.klein", {}, wann ? `Zuletzt: ${wann} Uhr` : "Noch nie aktualisiert"));
+}
 function leer() {
+  if (stand.bank.bank) return h("section.karte", {}, h("h2", {}, "Noch keine Umsätze da"), aktualisieren());
   return h("section.karte", {}, h("h2", {}, "Noch keine Umsätze da"),
     h("p", {}, "Verbinde deine Bank oder lade eine CSV-Datei aus dem Online-Banking hoch. Danach siehst du hier, wofür dein Geld weggeht."),
     h("a.knopf", { href: "#konto" }, "Umsätze holen"));
@@ -125,7 +136,7 @@ async function uebersicht() {
   const max = Math.max(1, ...d.verlauf.map((v) => v.ausgaben));
 
   return [
-    kopf("Übersicht", zeitWahl()),
+    kopf("Übersicht", zeitWahl()), aktualisieren(),
     stand.fragen ? h("p", {}, `${stand.fragen === 1 ? "Eine Zuordnung wartet" : stand.fragen + " Zuordnungen warten"} auf dein Okay. `, h("a", { href: "#fragen" }, "Jetzt ansehen")) : null,
     h("section.karte.kennzahlen", {}, zahl("Eingenommen", d.einnahmen), zahl("Ausgegeben", d.ausgaben),
       zahl("Fixkosten und Abos", (d.gruppen.fix || 0) + (d.gruppen.abo || 0)),
@@ -301,7 +312,7 @@ async function konto() {
   return [
     kopf("Konto"),
     h("section.karte", {}, h("h2", {}, "Bank verbinden"),
-      b.bank ? h("p", {}, h("b", {}, b.bank), `: ${b.konten.join(", ")}. `, gueltig ? `Neue Umsätze kommen beim Öffnen der App von selbst. Die Freigabe gilt noch ${b.tage} Tage.` : "Die Freigabe ist abgelaufen, bitte neu verbinden.")
+      b.bank ? h("p", {}, h("b", {}, b.bank), `: ${b.konten.join(", ")}. `, gueltig ? `Die Freigabe gilt noch ${b.tage} Tage.` : "Die Freigabe ist abgelaufen, bitte neu verbinden.")
         : h("p", {}, "Die App holt deine Umsätze direkt von der Bank. Sie kann nur lesen und nichts überweisen."),
       !b.schluessel ? [h("p", {}, "Einmal einrichten (für Privatleute kostenlos):"),
         h("ol.schritte", {}, h("li", {}, "Am Computer bei ", h("a", { href: "https://enablebanking.com/cp/applications", target: "_blank", rel: "noreferrer" }, "enablebanking.com"), " mit deiner E-Mail anmelden."),
@@ -311,8 +322,7 @@ async function konto() {
           h("li", {}, "Bei der Anwendung „Activate by linking accounts“ wählen und dein Bankkonto verknüpfen."),
           h("li", {}, "Die .pem-Datei hier auswählen. Sie wird verschlüsselt gespeichert: ", h("div.reihe", {}, pem))),
         h("p.leise", {}, "Du hast dort schon eine Anwendung mit verknüpftem Konto? Dann nur die Redirect-URL ergänzen und die vorhandene .pem-Datei auswählen.")]
-        : [b.bank ? h("div.reihe", {}, gueltig ? h("button", { onclick: tun(async () => `${(await api("bank/abrufen", {})).neu} neue Umsätze geladen`) }, "Jetzt abrufen") : null,
-            h(gueltig ? "button" : "button.haupt", { onclick: tun(() => verbinden(b.bank), false) }, "Freigabe erneuern"), h("button.link", { onclick: bankenLaden }, "Andere Bank")) : null, bankliste]),
+        : [gueltig ? aktualisieren() : null, b.bank ? h("div.reihe", {}, h(gueltig ? "button" : "button.haupt", { onclick: tun(() => verbinden(b.bank), false) }, "Freigabe erneuern"), h("button.link", { onclick: bankenLaden }, "Andere Bank")) : null, bankliste]),
     h("section.karte", {}, h("h2", {}, "Oder CSV-Datei hochladen"),
       h("p", {}, "Im Online-Banking bei den Umsätzen „Export“ oder „CSV“ wählen und die Datei hier hochladen. Doppelte Buchungen erkennt die App."),
       h("div.reihe", {}, csv, name, h("button", { onclick: tun(async () => {
@@ -349,21 +359,6 @@ function kategorien() {
 
 // ---------------------------------------------------------------- Rahmen
 const seiten = { uebersicht, umsaetze, fragen, fix, konto };
-let holt = false;
-// Holt neue Umsätze im Hintergrund, sobald die App offen ist und der letzte Abruf eine Weile her ist
-async function selbstAbrufen() {
-  if (holt || !stand?.bank.faellig) return;
-  holt = true;
-  try {
-    const { neu } = await api("bank/abrufen", { auto: true });
-    if (neu) { melden(neu === 1 ? "1 neuer Umsatz geladen" : `${neu} neue Umsätze geladen`); if (!/^(INPUT|SELECT)$/.test(document.activeElement?.tagName)) await zeigen(true); }
-  } catch (e) { if (!(e instanceof Abgemeldet)) melden("Umsätze konnten nicht geladen werden: " + e.message); }
-  finally { holt = false; if (stand) stand.bank.faellig = false; }
-}
-document.addEventListener("visibilitychange", async () => {
-  if (document.hidden || !stand?.bank.bank) return;
-  try { stand.bank = (await api("stand")).bank; selbstAbrufen(); } catch { /* beim nächsten Öffnen */ }
-});
 let lauf = 0, rueckkehr = new URLSearchParams(location.search); // die Bank hängt code und state an die Adresse
 async function zeigen(bleiben) {
   const meiner = ++lauf, [name, rest] = location.hash.slice(1).split("?");
@@ -402,7 +397,6 @@ async function zeigen(bleiben) {
     return;
   } finally { if (meiner === lauf) document.body.classList.remove("laedt"); }
   tippWeg();
-  selbstAbrufen();
   $("#fragen-zahl").hidden = !stand.fragen;
   $("#fragen-zahl").textContent = stand.fragen;
   document.querySelectorAll("nav a").forEach((a) => a.hash === "#" + seite ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));

@@ -5,7 +5,6 @@ import { Fehler, type Buchung, type Db } from "./typen.ts";
 
 const API = "https://api.enablebanking.com";
 const HISTORIE_TAGE = 540;
-const PAUSE_STUNDEN = 6; // viele Banken erlauben nur 4 Abrufe am Tag ohne Zutun des Kunden
 type Konto = { uid: string; iban: string; kennung: string; name: string };
 type Sitzung = { session_id: string; bank: string; konten: Konto[]; gueltig_bis: string; abruf?: string };
 type Zugang = { app_id: string | null; pem: string | null; anfrage: { state: string; bank: string; gueltig_bis: string } | null; sitzung: Sitzung | null };
@@ -22,15 +21,7 @@ export function zugangStatus(z: Zugang, jetzt = Date.now()) {
   const s = z.sitzung;
   return { schluessel: !!z.app_id, bank: s?.bank ?? null, konten: s?.konten.map((k) => k.name) ?? [],
     tage: s ? Math.max(0, Math.floor((Date.parse(s.gueltig_bis) - jetzt) / 864e5)) : null,
-    abruf: s?.abruf ?? null, faellig: !!s && Date.parse(s.gueltig_bis) > jetzt && !(jetzt - Date.parse(s.abruf || "") < PAUSE_STUNDEN * 36e5) };
-}
-
-/** Merkt sich den Abruf. Von selbst höchstens alle paar Stunden, auch wenn zwei Geräte gleichzeitig offen sind. */
-export async function abrufVormerken(db: Db, user: string, auto: boolean): Promise<boolean> {
-  const r = await db.query(`update mein_geld.bankzugang set sitzung = sitzung || jsonb_build_object('abruf', now())
-    where user_id = $1 and sitzung is not null and (not $2::text::boolean or sitzung->>'abruf' is null
-      or (sitzung->>'abruf')::timestamptz <= now() - interval '${PAUSE_STUNDEN} hours') returning 1`, [user, String(auto)]);
-  return r.length > 0;
+    abruf: s?.abruf ?? null };
 }
 
 export async function schluesselSpeichern(db: Db, user: string, dateiname: string, pem: string) {

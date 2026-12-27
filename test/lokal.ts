@@ -42,7 +42,6 @@ createServer(async (q, r) => {
     } catch (e) { if (!(e instanceof Fehler)) console.error(e); return json({ fehler: (e as Error).message }, 400); }
   }
   if (u.pathname === "/test-state") return json((await a.db.query("select anfrage->>'state' as s from mein_geld.bankzugang"))[0]);
-  if (u.pathname === "/test-alt") return json(await a.db.query("update mein_geld.bankzugang set sitzung = sitzung || jsonb_build_object('abruf', now() - interval '7 hours')"));
   const datei = u.pathname === "/" ? "/index.html" : u.pathname;
   if (datei === "/config.js") return r.writeHead(200, { "Content-Type": "text/javascript" }).end('window.MEIN_GELD = { server: "/server" };');
   try {

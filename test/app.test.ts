@@ -123,15 +123,8 @@ test("Bank: Schlüssel, Freigabe, Abruf, Löschen", async () => {
   await a.ruf("POST", "bank/abschliessen", { code: "c", state }, ANNA, holen);
   assert.equal((await a.ruf("POST", "bank/abrufen", {}, ANNA, holen)).neu, 2);
   assert.equal((await a.ruf("POST", "bank/abrufen", {}, ANNA, holen)).neu, 0);
-  // Von selbst nur alle paar Stunden, sonst sperrt die Bank
-  const abrufe = () => aufrufe.filter((x) => x.includes("/transactions")).length, vorher = abrufe(), alt = (std: number) => a.db.query("update mein_geld.bankzugang set sitzung = sitzung || jsonb_build_object('abruf', now() - $1::text::interval)", [std + " hours"]);
-  assert.equal((await a.ruf("GET", "stand")).bank.faellig, false);
-  assert.equal((await a.ruf("POST", "bank/abrufen", { auto: true }, ANNA, holen)).neu, 0); assert.equal(abrufe(), vorher);
-  await alt(7); assert.equal((await a.ruf("GET", "stand")).bank.faellig, true);
-  await a.ruf("POST", "bank/abrufen", { auto: true }, ANNA, holen); assert.ok(abrufe() > vorher);
-  assert.equal((await a.ruf("GET", "stand")).bank.faellig, false);
-  assert.equal((await a.ruf("POST", "bank/abrufen", { auto: true }, BEN, holen)).neu, 0);
   const st = await a.ruf("GET", "stand");
+  assert.ok(Math.abs(Date.now() - Date.parse(st.bank.abruf)) < 60000);
   assert.deepEqual([st.bank.bank, st.bank.konten], ["Testbank", ["Giro …1234"]]);
   assert.ok(!JSON.stringify(st).includes("PRIVATE") && !JSON.stringify(st).includes("DE001234"));
   await assert.rejects(a.ruf("POST", "bank/abrufen", {}, BEN, holen), /Schlüsseldatei/);
