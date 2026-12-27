@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src https://ormpszktwwiahjooukjk.supabase.co; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#191919" media="(prefers-color-scheme: dark)">
+<title>Mein Geld</title>
+<link rel="icon" href="icon.svg">
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="ohne-login">
+<header>
+  <a class="marke" href="#uebersicht">Mein Geld</a>
+  <nav aria-label="Bereiche">
+    <a href="#uebersicht">Übersicht</a>
+    <a href="#umsaetze">Umsätze</a>
+    <a href="#fragen">Zuordnen <span id="fragen-zahl" class="zahl-marke" hidden></span></a>
+    <a href="#fix">Fixkosten<span class="breit"> & Abos</span></a>
+    <a href="#konto">Konto</a>
+  </nav>
+</header>
+<main id="inhalt" tabindex="-1"></main>
+<div id="tipp" role="status" hidden></div>
+<div id="meldung" role="status" aria-live="polite" hidden></div>
+<script src="config.js"></script>
+<script src="login.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

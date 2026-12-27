@@ -1,0 +1,5 @@
+project_id = "mein-geld"
+
+# Die Funktion prüft Login und Zulassung selbst (anmeldung.ts)
+[functions.mein-geld]
+verify_jwt = false

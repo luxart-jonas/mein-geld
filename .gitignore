@@ -1,0 +1,6 @@
+node_modules/
+.DS_Store
+*.pem
+supabase/.temp/
+supabase/.branches/
+EINLADUNG*.txt
